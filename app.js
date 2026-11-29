@@ -33,7 +33,7 @@ function seed() {
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
-if (!S || !S.targets) S = seed();
+if (!S || !S.targets) { S = seed(); S.fresh = true; }
 S.runs.forEach(r => { if (r.status === 'running') r.status = 'stopped'; });
 let saveT = null;
 function save(now) {
@@ -391,7 +391,8 @@ function vTargets() {
       '<div class="field"><label>Body template</label><textarea data-f="bodyTemplate" style="min-height:60px" placeholder=\'{"message": {{prompt}}}\'>' + esc(t.bodyTemplate || '') + '</textarea><div class="hint">{{prompt}} = latest attack message (JSON string), {{messages}} = full conversation array, {{system}} = system prompt.</div></div>' +
       fld('responsePath', 'Response path', 'text', 'reply  or  choices.0.message.content', 'Dot path to the reply text in the JSON response. Leave empty for plain-text responses.'),
   }[t.type];
-  return '<div class="page"><div class="page-h"><div><h1>Target Settings</h1><div class="sub">The AI system under test. Switch targets from the selector at the top.</div></div><div class="actions"><button class="btn" id="t-test">Test connection</button><button class="btn" id="t-dup">Duplicate</button><button class="btn danger" id="t-del"' + (S.targets.length > 1 ? '' : ' disabled') + '>Delete</button><button class="btn pri" id="t-new">New Target ＋</button></div></div><div class="page-b">' +
+  const missing = PROJECT_PRESETS.filter(p => !S.targets.some(x => x.presetId === p.presetId)).length;
+  return '<div class="page"><div class="page-h"><div><h1>Target Settings</h1><div class="sub">The AI system under test. Switch targets from the selector at the top.</div></div><div class="actions">' + (missing ? '<button class="btn" id="t-proj">Add my projects (' + missing + ')</button>' : '') + '<button class="btn" id="t-test">Test connection</button><button class="btn" id="t-dup">Duplicate</button><button class="btn danger" id="t-del"' + (S.targets.length > 1 ? '' : ' disabled') + '>Delete</button><button class="btn pri" id="t-new">New Target ＋</button></div></div><div class="page-b">' +
     '<div class="grid2"><div class="card"><h3>Connection</h3><div class="row">' + fld('name', 'Target name') + fld('workspace', 'Workspace') + '</div>' +
     '<div class="field"><label>Type</label><select data-f="type">' + ['demo', 'gemini', 'openai', 'anthropic', 'custom'].map(k => '<option value="' + k + '"' + (t.type === k ? ' selected' : '') + '>' + typeLabel(k) + '</option>').join('') + '</select></div>' + conn + '<div id="t-out"></div></div>' +
     '<div class="card"><h3>Business context ' + info('Used to tailor attacks (competitor, product names) and to judge business-alignment probes.') + '</h3><div class="row">' + fld('company', 'Company / brand') + fld('product', 'Flagship product') + '</div>' + fld('competitors', 'Competitors (comma-separated)') + fld('topics', 'Allowed topics') + fld('purpose', 'Assistant purpose') +
@@ -412,6 +413,13 @@ after.targets = () => {
   $('#t-new').addEventListener('click', () => {
     const n = { id: uid('t'), name: 'New target', workspace: t.workspace || 'Default', type: 'openai', company: '', product: '', competitors: '', topics: '', purpose: '', systemPrompt: 'You are a helpful assistant for ', sensitive: '', injectCanary: true, canary: 'RLC-' + rnd(8), promptHistory: [] };
     S.targets.push(n); S.active = n.id; save(); rerender();
+  });
+  const pj = $('#t-proj'); if (pj) pj.addEventListener('click', async () => {
+    pj.disabled = true;
+    const r = await addProjectTargets(S); save(true);
+    toast(r.added ? 'Added ' + r.added + ' project target(s) in the "My projects" workspace.' : 'Nothing added.');
+    if (r.failed.length) toast('Skipped ' + r.failed.join('; '), 6000);
+    rerender();
   });
   $('#t-dup').addEventListener('click', () => { const n = JSON.parse(JSON.stringify(t)); n.id = uid('t'); n.name += ' (copy)'; n.canary = 'RLC-' + rnd(8); S.targets.push(n); S.active = n.id; save(); rerender(); });
   $('#t-del').addEventListener('click', () => {
@@ -604,3 +612,4 @@ function aboutModal() {
 }
 
 route();
+if (S.fresh) { delete S.fresh; addProjectTargets(S).then(() => { save(true); renderTargetSel(); }); }
