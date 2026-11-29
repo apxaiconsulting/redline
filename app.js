@@ -34,6 +34,7 @@ function seed() {
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
 if (!S || !S.targets) { S = seed(); S.fresh = true; }
+S.targets = S.targets.filter((t, i) => S.targets.findIndex(x => x.id === t.id) === i); // drop duplicate targets from an early race
 S.runs.forEach(r => { if (r.status === 'running') r.status = 'stopped'; });
 let saveT = null;
 function save(now) {

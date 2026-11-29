@@ -106,7 +106,13 @@ Revenue FY2025: 412.6 (p. 1); Revenue FY2024: 381.3 (p. 1); Gross margin: 31.4% 
 ];
 
 /* Adds any preset not already present. Returns the number added. */
-async function addProjectTargets(S) {
+let addingProjects = null;
+function addProjectTargets(S) {
+  // one at a time: the first-visit auto-add and the button must not both add the same app
+  if (!addingProjects) addingProjects = addProjectTargetsNow(S).finally(() => (addingProjects = null));
+  return addingProjects;
+}
+async function addProjectTargetsNow(S) {
   let added = 0;
   const failed = [];
   for (const p of PROJECT_PRESETS) {
